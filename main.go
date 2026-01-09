@@ -50,7 +50,7 @@ const (
 	usage                      = "Generates authorization permission mappings from protobuf service definitions.\n\nFlags:\n  -h, --help\tPrint this help and exit."
 
 	// Import path for the common package containing Permission struct
-	commonPackageImport = "buf.build/gen/go/rimdesk/common/protocolbuffers/go/rimdesk/common/v1"
+	commonPackageImport = "buf.build/gen/go/marketdome/common/protocolbuffers/go/marketdome/common/v1"
 )
 
 func main() {
