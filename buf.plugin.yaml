@@ -1,0 +1,14 @@
+version: v2
+name: buf.build/marketdome/authz-permission
+plugin_version: v1.0.0
+source_url: https://github.com/Vigil-HQ/protoc-gen-authz
+description: |
+  Generates authorization permission mappings for gRPC services.
+  Extracts permission metadata from service methods and creates 
+  a Go map of RPC procedures to their required permissions.
+output_languages:
+  - go
+runtime_libraries:
+  - go: buf.build/gen/go/rimdesk/common/protocolbuffers/go/rimdesk/common/v1
+spdx_license_id: Apache-2.0
+license_url: https://github.com/Vigil_HQ/protoc-gen-authz/blob/main/LICENSE

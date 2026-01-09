@@ -1,0 +1,189 @@
+// Copyright 2025 Your Organization
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// protoc-gen-authz is a plugin for the Protobuf compiler that generates
+// Go authorization mapping code from RPC service definitions.
+//
+// To use it, build this program and make it available on your PATH as
+// protoc-gen-authz.
+//
+// With buf, your buf.gen.yaml will look like this:
+//
+//	version: v2
+//	plugins:
+//	  - local: protoc-gen-go
+//	    out: gen
+//	  - local: protoc-gen-authz
+//	    out: gen
+//
+// This generates authorization permission mappings for the Protobuf services
+// defined by your proto files.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	commonv1 "buf.build/gen/go/marketdome/common/protocolbuffers/go/marketdome/common/v1"
+	"google.golang.org/protobuf/compiler/protogen"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/pluginpb"
+)
+
+const (
+	generatedFilenameExtension = ".authz.pb.go"
+	usage                      = "Generates authorization permission mappings from protobuf service definitions.\n\nFlags:\n  -h, --help\tPrint this help and exit."
+
+	// Import path for the common package containing Permission struct
+	commonPackageImport = "buf.build/gen/go/rimdesk/common/protocolbuffers/go/rimdesk/common/v1"
+)
+
+func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "-h" || os.Args[1] == "--help") {
+		fmt.Fprintln(os.Stdout, usage)
+		os.Exit(0)
+	}
+	if len(os.Args) != 1 {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(1)
+	}
+
+	var flagSet flag.FlagSet
+	var paths string
+	flagSet.StringVar(&paths, "paths", "", "Specifies how to generate output file paths")
+
+	protogen.Options{
+		ParamFunc: flagSet.Set,
+	}.Run(
+		func(plugin *protogen.Plugin) error {
+			plugin.SupportedFeatures = uint64(pluginpb.CodeGeneratorResponse_FEATURE_PROTO3_OPTIONAL) |
+				uint64(pluginpb.CodeGeneratorResponse_FEATURE_SUPPORTS_EDITIONS)
+			plugin.SupportedEditionsMinimum = descriptorpb.Edition_EDITION_PROTO2
+			plugin.SupportedEditionsMaximum = descriptorpb.Edition_EDITION_2024
+
+			for _, file := range plugin.Files {
+				if file.Generate {
+					if err := generate(plugin, file, paths); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		},
+	)
+}
+
+func generate(plugin *protogen.Plugin, file *protogen.File, paths string) error {
+	if len(file.Services) == 0 {
+		return nil
+	}
+
+	// Collect all permission entries
+	var entries []string
+	for _, service := range file.Services {
+		for _, method := range service.Methods {
+			opts := method.Desc.Options()
+			permRaw := proto.GetExtension(opts, commonv1.E_Permission)
+			permStr, ok := permRaw.(string)
+			if !ok || permStr == "" {
+				return fmt.Errorf("RPC %s.%s missing authz.permission extension",
+					service.Desc.FullName(), method.Desc.Name())
+			}
+
+			// Full procedure path: /package.Service/Method
+			procedure := fmt.Sprintf("/%s/%s", service.Desc.FullName(), method.Desc.Name())
+
+			parts := strings.Split(permStr, ":")
+			if len(parts) != 3 {
+				return fmt.Errorf("invalid authz.permission format for %s.%s: %s (expected format: domain:resource:action)",
+					service.Desc.FullName(), method.Desc.Name(), permStr)
+			}
+
+			entry := fmt.Sprintf(
+				"\t%q: {Domain: %q, Resource: %q, Action: %q},",
+				procedure,
+				parts[0], parts[1], parts[2],
+			)
+			entries = append(entries, entry)
+		}
+	}
+
+	if len(entries) == 0 {
+		return nil
+	}
+
+	// Determine the output filename based on paths mode
+	var outFile string
+	var importPath protogen.GoImportPath
+
+	if paths == "source_relative" {
+		// Use source-relative paths (same as the .proto file location)
+		outFile = file.GeneratedFilenamePrefix + generatedFilenameExtension
+		importPath = ""
+	} else {
+		// Use import path mode (default protobuf behavior)
+		outFile = file.GeneratedFilenamePrefix + generatedFilenameExtension
+		importPath = file.GoImportPath
+	}
+
+	generatedFile := plugin.NewGeneratedFile(outFile, importPath)
+
+	generatePreamble(generatedFile, file)
+	generatePermissionsMap(generatedFile, entries)
+
+	return nil
+}
+
+func generatePreamble(g *protogen.GeneratedFile, file *protogen.File) {
+	programName := filepath.Base(os.Args[0])
+	// Remove .exe suffix on Windows
+	if ext := filepath.Ext(programName); strings.ToLower(ext) == ".exe" {
+		programName = strings.TrimSuffix(programName, ext)
+	}
+
+	g.P("// Code generated by ", programName, ". DO NOT EDIT.")
+	g.P("//")
+	if file.Proto.GetOptions().GetDeprecated() {
+		g.P("// ", file.Desc.Path(), " is a deprecated file.")
+	} else {
+		g.P("// Source: ", file.Desc.Path())
+	}
+	g.P()
+	g.P("package ", file.GoPackageName)
+	g.P()
+
+	// Import the common package for Permission
+	commonPackage := protogen.GoImportPath(commonPackageImport)
+	g.QualifiedGoIdent(commonPackage.Ident("Permission"))
+	g.P()
+}
+
+func generatePermissionsMap(g *protogen.GeneratedFile, entries []string) {
+	// Get the qualified identifier for Permission from a common package
+	commonPackage := protogen.GoImportPath(commonPackageImport)
+	permissionIdent := commonPackage.Ident("Permission")
+
+	g.P("// Permissions maps RPC procedure paths to their required permissions.")
+	g.P("// The key is the full procedure path (e.g., \"/package.Service/Method\").")
+	g.P("var Permissions = map[string]*", g.QualifiedGoIdent(permissionIdent), "{")
+	for _, entry := range entries {
+		g.P(entry)
+	}
+	g.P("}")
+	g.P()
+}
