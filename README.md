@@ -14,33 +14,33 @@ Download the latest release for your platform from the [releases page](https://g
 
 **Quick install script:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Vigil/protoc-gen-authz/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Vigil-HQ/protoc-gen-authz/main/install.sh | bash
 ```
 
 Or specify a version:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Vigil/protoc-gen-authz/main/install.sh | bash -s v1.0.0
+curl -fsSL https://raw.githubusercontent.com/Vigil-HQ/protoc-gen-authz/main/install.sh | bash -s v1.0.0
 ```
 
 **Manual installation:**
 ```bash
 # macOS (Apple Silicon)
-curl -L https://github.com/Vigil/protoc-gen-authz/releases/latest/download/protoc-gen-authz-darwin-arm64 -o protoc-gen-authz
+curl -L https://github.com/Vigil-HQ/protoc-gen-authz/releases/latest/download/protoc-gen-authz-darwin-arm64 -o protoc-gen-authz
 chmod +x protoc-gen-authz
 sudo mv protoc-gen-authz /usr/local/bin/
 
 # macOS (Intel)
-curl -L https://github.com/Vigil/protoc-gen-authz/releases/latest/download/protoc-gen-authz-darwin-amd64 -o protoc-gen-authz
+curl -L https://github.com/Vigil-HQ/protoc-gen-authz/releases/latest/download/protoc-gen-authz-darwin-amd64 -o protoc-gen-authz
 chmod +x protoc-gen-authz
 sudo mv protoc-gen-authz /usr/local/bin/
 
 # Linux (ARM)
-curl -L https://github.com/Vigil/protoc-gen-authz/releases/latest/download/protoc-gen-authz-linux-arm64 -o protoc-gen-authz
+curl -L https://github.com/Vigil-HQ/protoc-gen-authz/releases/latest/download/protoc-gen-authz-linux-arm64 -o protoc-gen-authz
 chmod +x protoc-gen-authz
 sudo mv protoc-gen-authz /usr/local/bin/
 
 # Linux (x86_64)
-curl -L https://github.com/Vigil/protoc-gen-authz/releases/latest/download/protoc-gen-authz-linux-amd64 -o protoc-gen-authz
+curl -L https://github.com/Vigil-HQ/protoc-gen-authz/releases/latest/download/protoc-gen-authz-linux-amd64 -o protoc-gen-authz
 chmod +x protoc-gen-authz
 sudo mv protoc-gen-authz /usr/local/bin/
 ```
@@ -49,7 +49,7 @@ sudo mv protoc-gen-authz /usr/local/bin/
 
 If you have Go installed:
 ```bash
-go install github.com/Vigil/protoc-gen-authz@latest
+go install github.com/Vigil-HQ/protoc-gen-authz@latest
 ```
 
 ## Usage
@@ -88,11 +88,11 @@ import "marketdome/common/v1/authz.proto";
 
 service WarehouseService {
   rpc CreateWarehouse(CreateWarehouseRequest) returns (CreateWarehouseResponse) {
-    option (rimdesk.common.v1.permission) = "warehouse:warehouse:create";
+    option (marketdome.common.v1.permission) = "warehouse:warehouse:create";
   }
   
   rpc GetWarehouse(GetWarehouseRequest) returns (GetWarehouseResponse) {
-    option (rimdesk.common.v1.permission) = "warehouse:warehouse:read";
+    option (marketdome.common.v1.permission) = "warehouse:warehouse:read";
   }
 }
 ```
